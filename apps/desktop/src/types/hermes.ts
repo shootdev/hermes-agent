@@ -901,6 +901,7 @@ export interface SessionRuntimeInfo {
   model?: string
   personality?: string
   provider?: string
+  revision?: number
   reasoning_effort?: string
   /** What the route actually sends for `reasoning_effort` (empty when unset; equal when verbatim). */
   reasoning_effort_wire?: string
@@ -918,6 +919,8 @@ export interface UsageStats {
   avg_tps?: number
   /** Session prompt-cache hit rate, 0–100. Omitted (not 0) when the provider reports no cache reads. */
   cache_hit_pct?: number
+  /** When the prompt cache goes cold, epoch seconds (a past value: cold now); absent while unknown. */
+  cache_warm_until?: number
   calls: number
   /** Successful context compressions in the current live agent runtime. */
   compressions?: number

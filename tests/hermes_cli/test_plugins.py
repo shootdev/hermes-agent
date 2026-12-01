@@ -216,7 +216,7 @@ class TestPluginDiscovery:
         # fits the 64-char provider cap with the tool verb intact instead of being hash-clamped.
         [internal_name] = manager.get_portable_mcp_servers()
         assert internal_name == "worker"
-        from tools.mcp_tool_schema import mcp_prefixed_tool_name
+        from tools.mcp.schema import mcp_prefixed_tool_name
         wire = mcp_prefixed_tool_name(internal_name, "nvapp_client_get_driver_status")
         assert wire.endswith("__nvapp_client_get_driver_status") and len(wire) <= 64
         assert manager._plugins["portable.test"].enabled is True
@@ -526,13 +526,16 @@ class TestPluginDiscovery:
         assert mgr._slack_action_handlers == []
 
     def test_new_plugin_after_discovery_is_auto_discovered(self, tmp_path, monkeypatch):
-        """A plugin copied into the home AFTER the first sweep is picked up by a plain
-        ``discover_and_load()`` — no force, no restart.
+        """A plugin copied into the home AFTER the first sweep is picked up by
+        ``discover_and_load(force=tree_changed())`` — no restart.
 
         Regression: ``discover_and_load`` early-returned on ``_discovered`` forever, so a
         long-lived process (multiplexer gateway) that started before a profile's plugin
         existed would silently strand the new platform until process restart — the qzhuli
-        "binding succeeded but UI says needs-restart" class of bug.
+        "binding succeeded but UI says needs-restart" class of bug. Upstream grew
+        ``tree_signature``/``tree_changed`` for exactly this and
+        ``catalog_platform_listing.refresh_platform_plugins`` re-discovers once when the
+        tree moved, so both halves are asserted here.
         """
         home = tmp_path / "hermes_test"
         plugins_dir = home / "plugins"
@@ -543,12 +546,13 @@ class TestPluginDiscovery:
         mgr.discover_and_load()
         assert mgr._discovered is True
         assert any(k.startswith("alpha") for k in mgr._plugins)
-        assert mgr._plugin_dirs_fingerprint is not None
+        assert mgr.tree_signature is not None
 
         # Simulate the profile gaining a plugin after the gateway already started:
-        # a second sweep without force must notice the new directory.
+        # the tree signature must move so a setup read force-rediscovers.
         _make_plugin_dir(plugins_dir, "beta", home=home)
-        mgr.discover_and_load()
+        assert mgr.tree_changed() is True
+        mgr.discover_and_load(force=mgr.tree_changed())
         assert any(k.startswith("beta") for k in mgr._plugins), (
             "new plugin after first discovery was not auto-discovered"
         )
@@ -564,9 +568,9 @@ class TestPluginDiscovery:
         mgr.discover_and_load()
         loaded_before = dict(mgr._plugins)
 
+        assert mgr.tree_changed() is False
         mgr.discover_and_load()
         assert mgr._plugins == loaded_before
-        assert mgr._plugin_dirs_fingerprint is not None
 
 
 # ── TestPluginLoading ──────────────────────────────────────────────────────
@@ -1835,7 +1839,7 @@ class TestResolvePreToolBlock:
 
     def test_approve_gate_receives_tool_observability_context(self, monkeypatch):
         from hermes_cli.plugins import resolve_pre_tool_block
-        from tools import approval_context
+        from approval import context as approval_context
 
         seen = {}
         monkeypatch.setattr(
@@ -1850,7 +1854,7 @@ class TestResolvePreToolBlock:
             seen["tool_call_id"] = approval_context._approval_tool_call_id.get()
             return {"approved": True, "message": None}
 
-        monkeypatch.setattr("tools.approval.request_tool_approval", _approve)
+        monkeypatch.setattr("approval.gate.request_tool_approval", _approve)
 
         assert resolve_pre_tool_block(
             "write_file",
@@ -1882,7 +1886,7 @@ class TestResolvePreToolBlock:
             seen["rule_key"] = kwargs.get("rule_key")
             return {"approved": True, "message": None}
 
-        monkeypatch.setattr("tools.approval.request_tool_approval", _approve)
+        monkeypatch.setattr("approval.gate.request_tool_approval", _approve)
 
         assert resolve_pre_tool_block("write_file", {}) is None
         assert seen == {
@@ -1900,7 +1904,7 @@ class TestResolvePreToolBlock:
         )
         def _boom(*a, **k):
             raise RuntimeError("gate crashed")
-        monkeypatch.setattr("tools.approval.request_tool_approval", _boom)
+        monkeypatch.setattr("approval.gate.request_tool_approval", _boom)
         msg = resolve_pre_tool_block("terminal", {})
         assert msg is not None and "gate failed" in msg  # fail-closed
 
