@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { getQzhuliBindStatus, startQzhuliBind, updateMessagingPlatform } from '@/api/messaging'
+import type { ProfileScope } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'
@@ -27,7 +28,7 @@ export interface QzhuliBindSetupProps {
   onApplied?: () => void
   platform: MessagingPlatformInfo
   /** Request-shaped profile scope (undefined → active profile). */
-  scopeProfile: string | undefined
+  scopeProfile: ProfileScope
   /**
    * Bot 名编入 bind_key（<bot_name>-<random>），服务端按 (uid, 类型, bot 名)
    * 查重。必须是当前作用域的实际 profile 名（default 已由调用方映射为 hermes），

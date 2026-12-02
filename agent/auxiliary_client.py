@@ -41,7 +41,7 @@ from agent.auxiliary_fallback_recovery import reapply_repairs
 from agent.auxiliary_managed_local import _is_managed_local_endpoint
 from agent.auxiliary_reasoning_floor import remember_reasoning_floor, with_reasoning_floor
 from agent.auxiliary_profile_gates import (
-    PROFILE_REASONING_KEYS, contains_profile_reasoning_fields, profile_forwards_max_tokens,
+    PROFILE_REASONING_KEYS, contains_profile_reasoning_fields, profile_forwards_max_tokens, resolve_aux_extra_body_reasoning,
 )
 from agent.auxiliary_structured_output import _route_key, _without_structured_output_format, remember_structured_output_rejection
 from agent.codex_headers import (
@@ -973,7 +973,7 @@ def _auth_json_path():
     from hermes_cli.auth import _auth_file_path
     return _AUTH_JSON_PATH if _AUTH_JSON_PATH != _AUTH_JSON_PATH_AT_IMPORT else _auth_file_path()
 
-from agent.auxiliary_openai_url import _is_dual_surface_anthropic_host, _to_openai_base_url
+from agent.auxiliary_openai_url import _is_anthropic_compatible_host, _is_aux_anthropic_target, _is_dual_surface_anthropic_host, _to_openai_base_url
 
 
 def _load_pool_with_credentials(provider: str, note: str = "") -> Optional[Any]:
@@ -1042,27 +1042,6 @@ def _pool_runtime_base_url(entry: Any, fallback: str = "") -> str:
     url = (getattr(entry, "runtime_base_url", None) or getattr(entry, "inference_base_url", None)
            or getattr(entry, "base_url", None) or fallback)
     return str(url or "").strip().rstrip("/")
-
-
-# Hosts the aux Anthropic path may be pointed at via model.base_url; anything else falls back
-# to the Anthropic default so a foreign host never leaks in.
-_ANTHROPIC_COMPATIBLE_HOSTS = frozenset({"api.anthropic.com"})
-
-
-def _is_anthropic_compatible_host(url: str) -> bool:
-    """True for native Anthropic hosts and gateways serving Messages under a ``/anthropic`` path
-    (same convention as runtime_provider / ``_wrap_if_needed``), so a configured ``model.base_url``
-    whose gateway holds auth is not discarded. A bare non-Anthropic base_url is False."""
-    if not url:
-        return False
-    try:
-        parsed = urlparse(url)
-        if (parsed.hostname or "").strip().lower().rstrip(".") in _ANTHROPIC_COMPATIBLE_HOSTS:
-            return True
-        path = (parsed.path or "").rstrip("/").lower()
-        return path.endswith("/anthropic") or path.endswith("/anthropic/v1")
-    except Exception:
-        return False
 
 
 def _nous_min_key_ttl_seconds() -> int:
@@ -3005,8 +2984,8 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
     model = _get_aux_model_for_provider("anthropic") or "claude-haiku-4-5-20251001"
     # A model-scoped cooldown spares the key's other models.
     pool_present, entry = _select_pool_entry("anthropic", requested_model or model)  # (False, None) when absent
-    # Honor config.yaml model.base_url only when provider is anthropic AND the URL is
-    # Anthropic-compatible; a foreign host (Codex, OpenRouter) would 401 every aux call.
+    # Honor config.yaml model.base_url only when provider is anthropic AND the URL is an aux Anthropic
+    # target (compatible host or loopback proxy root); a foreign host (Codex, OpenRouter) would 401 every aux call.
     base_url = _pool_runtime_base_url(entry, _ANTHROPIC_DEFAULT_BASE_URL) if pool_present else _ANTHROPIC_DEFAULT_BASE_URL
     model_cfg: Any = {}
     with contextlib.suppress(Exception):
@@ -3017,7 +2996,7 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
             cfg_provider = str(model_cfg.get("provider") or "").strip().lower()
             if cfg_provider == "anthropic":
                 cfg_base_url = (model_cfg.get("base_url") or "").strip().rstrip("/")
-                if cfg_base_url and _is_anthropic_compatible_host(cfg_base_url):
+                if cfg_base_url and _is_aux_anthropic_target(cfg_base_url):
                     base_url = cfg_base_url
     # A caller-supplied endpoint (fallback_providers entry, custom_providers entry) wins over
     # both the pool row and config.yaml, under the same Anthropic-compatible host rule the
@@ -3026,11 +3005,10 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
     # did not ask for (#121359).
     override_url = (explicit_base_url or "").strip().rstrip("/")
     if override_url:
-        if not _is_anthropic_compatible_host(override_url):
+        if not _is_aux_anthropic_target(override_url):
             logger.warning(
                 "Auxiliary client: refusing anthropic explicit base_url %r — not an "
-                "Anthropic-compatible host; no client built and no request sent.",
-                override_url,
+                "Anthropic-compatible host; no client built and no request sent.", override_url,
             )
             return None, None
         base_url = override_url
@@ -3048,7 +3026,7 @@ def _try_anthropic(explicit_api_key: Optional[str | Callable[[], str]] = None,
         return _AuxProbeClientStub(api_key="", base_url=base_url), model
     logger.debug("Auxiliary client: Anthropic native (%s) at %s (oauth=%s)", model, base_url, is_oauth)
     try:
-        real_client = build_anthropic_client(token, base_url)
+        real_client = build_anthropic_client(token, base_url, provider="anthropic")
     except ImportError:
         return None, None  # Adapter imports fine but the anthropic SDK itself is missing.
     return AnthropicAuxiliaryClient(real_client, model, token, base_url, is_oauth=is_oauth), model
@@ -6440,27 +6418,14 @@ def _project_provider_profile(
 
 def _merge_aux_extra_body(
     extra_body: Optional[dict], projection: _ProfileProjection, reasoning_config: Optional[dict], provider_norm: str,
+    *, caller_disabled: bool = False,
 ) -> dict[str, Any]:
     """Caller extra_body + profile body/reasoning + generic reasoning fallback + Nous tags."""
-    merged_extra = dict(extra_body or {})
-    caller_reasoning_fields = {
-        key: value for key, value in merged_extra.items()
-        if str(key).strip().lower() in PROFILE_REASONING_KEYS and str(key).strip().lower() != "reasoning"
-    }
-    caller_disabled = isinstance(reasoning_config, dict) and reasoning_config.get("enabled") is False
-    if caller_disabled:
-        # The caller's thinking-off beats ``auxiliary.<task>.reasoning_effort`` (folded into
-        # ``extra_body.reasoning`` by _get_task_extra_body). Dropped BEFORE the profile merge so a
-        # profile that projects disabled reasoning onto its own wire (custom: top-level
-        # ``reasoning_effort=none``) never ships beside a task-level ``reasoning.effort`` — strict
-        # gateways 400 on the contradiction (#114020) — while a profile whose disabled shape IS
-        # ``extra_body.reasoning`` (OpenRouter) still lands it below.
-        merged_extra.pop("reasoning", None)
-    merged_extra.update(projection.body)
-    merged_extra.update(projection.reasoning_extra)
-    # Profiles supply route defaults, but an explicit vendor wire control in the task/call config
-    # is already provider-specific and must not be replaced by that default.
-    merged_extra.update(caller_reasoning_fields)
+    merged_extra = resolve_aux_extra_body_reasoning(
+        extra_body, projection_body=projection.body, projection_reasoning_extra=projection.reasoning_extra,
+        projection_top_level=projection.top_level, projection_handles_reasoning=projection.handles_reasoning,
+        reasoning_config=reasoning_config, caller_disabled=caller_disabled,
+    )
     if not projection.handles_reasoning:
         # ``reasoning_config`` is already clamped to the OpenAI-compat wire by _build_call_kwargs.
         from agent.reasoning_effort import generic_nested_reasoning
@@ -6534,10 +6499,11 @@ def _build_call_kwargs(
             extra_body.pop("reasoning")
             if reasoning_config is None:
                 reasoning_config = task_reasoning
+    caller_disabled = isinstance(reasoning_config, dict) and reasoning_config.get("enabled") is False
     reasoning_config = clamp_reasoning_config(known_reasoning_floor(reasoning_config, provider_norm, effective_base, model, task), chat_endpoint_efforts(model, effective_base))
     projection = _project_provider_profile(provider, provider_norm, model, effective_base, reasoning_config, data_use_requirement(messages))
     kwargs.update(projection.top_level)
-    merged_extra = _merge_aux_extra_body(extra_body, projection, reasoning_config, provider_norm)
+    merged_extra = _merge_aux_extra_body(extra_body, projection, reasoning_config, provider_norm, caller_disabled=caller_disabled)
     if "response_format" in merged_extra:
         from agent.auxiliary_structured_output import without_unsupported_response_format
         merged_extra = without_unsupported_response_format(merged_extra, provider_norm, effective_base, model, task)
