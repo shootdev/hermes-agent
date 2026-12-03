@@ -440,17 +440,7 @@ def interactive_setup() -> None:
     if not existing:
         existing = input("已有绑定密钥（留空自动生成）: ").strip() or ""
     if not existing:
-        import uuid
-
-        from hermes_cli.qzhuli_binding import machine_suffixed_bot_name
-
-        try:
-            from hermes_cli.profiles import current_profile_name
-
-            profile = current_profile_name(default="hermes") or "hermes"
-        except Exception:  # noqa: BLE001 - CLI 兜底路径，拿不到 profile 名就用 hermes
-            profile = "hermes"
-        existing = f"{machine_suffixed_bot_name(profile)}-{uuid.uuid4().hex}"
+        existing = __import__("uuid").uuid4().hex
     save_env_value("QZHULI_BIND_KEY", existing)
     env = prompt("环境（release/dev，默认 release）", default=_get_scoped_secret("QZHULI_ENVIRONMENT") or "release")
     save_env_value("QZHULI_ENVIRONMENT", env.strip() or "release")
