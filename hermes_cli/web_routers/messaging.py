@@ -1406,31 +1406,29 @@ def _qzhuli_check_bind_status_sync(url: str) -> dict[str, Any]:
 
 
 def _sanitize_qzhuli_bot_name(name: str | None) -> str:
-    """把绑定面板传入的 bot 名清洗成可编入 bind_key 前缀的形态。
+    """把绑定面板传入的 bot 名清洗成可编入 bind_key 前缀的形态（见 qzhuli_binding）。"""
+    from hermes_cli.qzhuli_binding import sanitize_bot_name
 
-    bind_key 约定为 <bot_name>-<random>，PHP/Go 服务端都以第一个 '-' 前作为 bot 名，
-    因此清洗规则是：小写、把空白与 '-' 折叠为 '_'、截断 32 字符、空值回退 'hermes'。
-    保留中文/字母/数字/下划线——旧规则把非 [a-z0-9_] 全部替换为 '_'，会把不同长度的
-    中文名折叠成相同下划线串，导致两个不同 bot 被误判为“同类型同名”。
-    """
-    bot_name = (name or "hermes").strip().lower()
-    bot_name = re.sub(r"[\s-]+", "_", bot_name)[:32] or "hermes"
-    return bot_name
+    return sanitize_bot_name(name)
 
 
 @router.post("/api/messaging/qzhuli/bind/start")
 async def start_qzhuli_bind(body: QzhuliBindStart) -> dict[str, Any]:
     import uuid
 
+    from hermes_cli.qzhuli_binding import machine_suffixed_bot_name
+
     environment = (body.environment or "release").strip().lower()
     if environment not in _QZHULI_CLIENT_HOSTS:
         raise HTTPException(status_code=400, detail=f"Unknown Qzhuli environment: {environment}")
-    # hermes-dev: 多 bot 独立绑定——bot 名（profile 名）编入 bind_key：
+    # hermes-dev: 多 bot 独立绑定——bot 名（profile 名 + 本机 machine id）编入 bind_key：
     # <bot_name>-<random>。imnut 服务端从 key 的第一个 '-' 前解析 bot 名。
-    bot_name = _sanitize_qzhuli_bot_name(body.bot_name)
+    # 机器标识是必要的：两台机器第一个 profile 都叫 default（映射为 hermes），
+    # 不带机器后缀会被服务端判成同一个 bot、复用同一个会话。
+    bot_name = machine_suffixed_bot_name(body.bot_name)
     bind_key = f"{bot_name}-{uuid.uuid4().hex}"
     qr_payload = json.dumps({"type": "imnut_bind", "key": bind_key, "id": 2}, separators=(",", ":"))
-    return {"bind_key": bind_key, "qr_payload": qr_payload, "environment": environment}
+    return {"bind_key": bind_key, "bot_name": bot_name, "qr_payload": qr_payload, "environment": environment}
 
 
 @router.get("/api/messaging/qzhuli/bind/status")
