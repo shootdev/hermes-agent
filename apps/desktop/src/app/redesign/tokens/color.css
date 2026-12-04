@@ -175,7 +175,7 @@
   --portal-badge-error-fill: var(--portal-raw-badge-red);
   --portal-badge-error-ink: var(--portal-raw-pure-white);
   --portal-badge-warn-fill: var(--portal-raw-badge-amber-deep);
-  --portal-badge-warn-ink: var(--portal-raw-badge-amber-ink);
+  --portal-badge-warn-ink: var(--portal-status-attention);
   --portal-badge-neutral-fill: var(--portal-raw-badge-neutral-strong);
   --portal-badge-neutral-ink: var(--portal-raw-badge-neutral-ink);
   --portal-badge-waiting-fill: var(--portal-badge-warn-fill);
@@ -348,16 +348,19 @@
   --portal-rail-fill-hover: var(--portal-raw-ink-7);
   --portal-rail-fill-selected: var(--portal-raw-ink-10);
   --portal-rail-ink: var(--portal-raw-ink-60);
+  /* Counts need AA on the light canvas and on the 10% selected fill (HADESK-326): 63% clears 4.5:1
+     on both; dark keeps the 60% default. */
+  --portal-nav-count-ink: color-mix(in srgb, var(--ui-base) 63%, transparent);
   /* Light's band tiles are white .20 on #f2f2f2 (16292:25930), the glyph black .80 at .6. */
   --portal-surface-chrome: color-mix(in srgb, var(--portal-raw-pure-white) 20%, transparent);
   --portal-surface-chrome-hover: var(--portal-raw-ink-5);
   --portal-surface-chrome-pressed: var(--portal-raw-ink-10);
   --portal-text-chrome: color-mix(in srgb, var(--ui-base) 48%, transparent);
   --portal-status-chip-fill: color-mix(in srgb, var(--portal-raw-pure-white) 60%, transparent);
-  /* Light's settings and agent cards lift cleanly off the veiled artwork (#F9F9FA, 16292:26032). */
-  --portal-surface-card: color-mix(in srgb, var(--portal-raw-pure-white) 82%, transparent);
-  --portal-settings-card: color-mix(in srgb, var(--portal-raw-pure-white) 85%, transparent);
-  /* Figma draws the onboarding in dark only: light takes its settings cards' white, and a white rim. */
+  /* Light's section containers are a borderless 5% black fill over the pale stage (HADESK-379). */
+  --portal-surface-card: color-mix(in srgb, var(--portal-raw-black) 5%, transparent);
+  --portal-settings-card: color-mix(in srgb, var(--portal-raw-black) 5%, transparent);
+  /* Figma draws the onboarding in dark only: light takes a white card and a white rim. */
   --portal-welcome-card: color-mix(in srgb, var(--portal-raw-pure-white) 85%, transparent);
   --portal-choice-rim: color-mix(in srgb, var(--portal-raw-pure-white) 80%, transparent);
   /* Status labels on #f2f2f2: the pale tint carries the deepened ink (status-label.test.tsx). */
@@ -366,13 +369,12 @@
   --portal-badge-error-fill: var(--portal-raw-badge-red-tint);
   --portal-badge-error-ink: var(--portal-raw-badge-red);
   --portal-badge-warn-fill: var(--portal-raw-badge-amber-tint);
-  --portal-badge-warn-ink: var(--portal-raw-badge-amber);
   --portal-badge-neutral-fill: var(--portal-raw-badge-neutral-tint);
   --portal-badge-neutral-ink: var(--portal-raw-badge-neutral-ink-strong);
   --portal-composer-fill: color-mix(in srgb, var(--portal-raw-pure-white) 98%, var(--ui-chat-surface-background));
   --portal-panel-action: var(--portal-raw-ink-2);
   --portal-panel-action-hover: var(--portal-raw-ink-5);
-  --portal-surface-collection: color-mix(in srgb, var(--portal-raw-pure-white) 85%, transparent);
+  --portal-surface-collection: color-mix(in srgb, var(--portal-raw-black) 5%, transparent);
   --portal-surface-control: var(--portal-raw-ink-3);
   --portal-surface-control-hover: var(--portal-raw-ink-5);
   --portal-surface-control-pressed: var(--portal-raw-ink-8);
