@@ -36,6 +36,7 @@ import { fieldCopy, introCopy, pairingKey, pairingLabel } from './platform-copy'
 import { PlatformAvatar } from './platform-icon'
 import { MessagingChips } from './portal-list'
 import { RelayLinkSetup } from './relay-link'
+import { QzhuliBindSetup } from './qzhuli-setup'
 import { TelegramQrSetup } from './telegram-qr-setup'
 
 export function MessagingField({
@@ -242,6 +243,8 @@ interface PlatformSheetProps {
   open: boolean
   pending: PairingUser[]
   platform: MessagingPlatformInfo
+  /** Bot name baked into qzhuli's bind key (scoped profile, default → hermes). */
+  qzhuliBindBotName: string
   /** The page's restart banner, repeated inside the drawer so it is not hidden behind the scrim. */
   restartNotice?: React.ReactNode
   revokeDialog: React.ReactNode
@@ -268,6 +271,7 @@ export function PlatformSheet({
   open,
   pending,
   platform,
+  qzhuliBindBotName,
   restartNotice,
   revokeDialog,
   saving,
@@ -432,6 +436,7 @@ export function PlatformSheet({
                 onReadyChange={setTelegramReady}
                 onTelegramApplied={onTelegramApplied}
                 platform={platform}
+                qzhuliBindBotName={qzhuliBindBotName}
                 saving={saving}
                 scopeProfile={scopeProfile}
                 showAdvanced={showAdvanced}
@@ -474,6 +479,7 @@ function SheetSetupSections({
   onReadyChange,
   onTelegramApplied,
   platform,
+  qzhuliBindBotName,
   saving,
   scopeProfile,
   showAdvanced,
@@ -487,6 +493,7 @@ function SheetSetupSections({
   onReadyChange: (ready: boolean) => void
   onTelegramApplied: (result: TelegramOnboardingApplyResponse) => void
   platform: MessagingPlatformInfo
+  qzhuliBindBotName: string
   saving: null | string
   scopeProfile: ProfileScope | undefined
   showAdvanced: boolean
@@ -513,6 +520,14 @@ function SheetSetupSections({
               scopeProfile={scopeProfile}
               variant="sheet"
             />
+          </div>
+        </section>
+      ) : null}
+
+      {platform.id === 'qzhuli' ? (
+        <section className="msg-sheet-section" data-sheet-section="quick-setup">
+          <div className="msg-sheet-card">
+            <QzhuliBindSetup botName={qzhuliBindBotName} platform={platform} scopeProfile={scopeProfile} />
           </div>
         </section>
       ) : null}

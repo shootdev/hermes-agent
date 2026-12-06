@@ -37,6 +37,7 @@ export interface MessagingPortalProps {
   onToggle: (platform: MessagingPlatformInfo, enabled: boolean) => void
   pendingByPlatform: Record<string, PairingUser[]>
   platforms: MessagingPlatformInfo[] | null
+  qzhuliBindBotName: string
   query: string
   restartNotice?: React.ReactNode
   revokeDialog: React.ReactNode
@@ -66,6 +67,7 @@ export function MessagingPortal({
   onToggle,
   pendingByPlatform,
   platforms,
+  qzhuliBindBotName,
   query,
   restartNotice,
   revokeDialog,
@@ -189,6 +191,7 @@ export function MessagingPortal({
           open={Boolean(sheetPlatform)}
           pending={pendingByPlatform[activeSheet.platform.id] ?? []}
           platform={activeSheet.platform}
+          qzhuliBindBotName={qzhuliBindBotName}
           restartNotice={restartNotice}
           revokeDialog={revokeDialog}
           saving={saving}
