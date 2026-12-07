@@ -35,8 +35,8 @@ import { type CatalogInstallHandlers, CatalogPlatformDetail } from './catalog-pl
 import { fieldCopy, introCopy, pairingKey, pairingLabel } from './platform-copy'
 import { PlatformAvatar } from './platform-icon'
 import { MessagingChips } from './portal-list'
-import { RelayLinkSetup } from './relay-link'
 import { QzhuliBindSetup } from './qzhuli-setup'
+import { RelayLinkSetup } from './relay-link'
 import { TelegramQrSetup } from './telegram-qr-setup'
 
 export function MessagingField({

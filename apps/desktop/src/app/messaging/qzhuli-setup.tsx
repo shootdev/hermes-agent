@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { getQzhuliBindStatus, startQzhuliBind, updateMessagingPlatform } from '@/api/messaging'
 import type { ProfileScope } from '@/api/client'
+import { getQzhuliBindStatus, startQzhuliBind, updateMessagingPlatform } from '@/api/messaging'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'

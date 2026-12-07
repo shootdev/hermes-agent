@@ -119,6 +119,8 @@ function byPlatform(rows: PairingUser[]): Record<string, PairingUser[]> {
   return grouped
 }
 
+type PairingLists = { approved: PairingUser[]; pending: PairingUser[] }
+
 function RestartNotice({ restarting, onRestart }: { restarting: boolean; onRestart: () => void }) {
   const { t } = useI18n()
   const m = t.messaging
@@ -269,6 +271,11 @@ function AgentChannelRow({ platform, pending, onEdit }: AgentChannelRowProps) {
   )
 }
 
+// Qzhuli bind_key 编入实际 profile 名（default → 'hermes'，与 9/16 多 bot 迁移的回填一致）。
+function qzhuliBotNameFor(profile: string): string {
+  return profile === 'default' ? 'hermes' : profile
+}
+
 export function MessagingView({ embedded = false, setStatusbarItemGroup: _setStatusbarItemGroup, ...props }: MessagingViewProps) {
   const { t } = useI18n()
   const frame = usePageFrameCopy()
@@ -284,11 +291,8 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
   // gateway too: an agent page's pinned machine + profile owner, else the "Applies to" profile.
   const restartScope = scopeProfile
   const scopeDetails = useScopeConfirmDetails()
-  // Qzhuli bind_key 编入的是实际 profile 名（default → 'hermes'，与 9/16 多 bot
-  // 迁移的历史回填一致）。若沿用 `?? 'hermes'` 兜底，未显式选 profile 时所有
-  // bot 会共享绑定名 'hermes' 而被服务端判为“同类型同名”。
-  const qzhuliBotName = useStore($settingsScopeProfile)
-  const qzhuliBindBotName = qzhuliBotName === 'default' ? 'hermes' : qzhuliBotName
+  // Qzhuli bind_key 用实际 profile 名（default → 'hermes'）；`?? 'hermes'` 兜底会让所有 bot 共享绑定名而被判“同类型同名”。
+  const qzhuliBindBotName = qzhuliBotNameFor(useStore($settingsScopeProfile))
   const [platforms, setPlatforms] = useState<MessagingPlatformInfo[] | null>(null)
   // Catalog platforms this profile has not installed: picking one installs it, then its card takes over.
   const [available, setAvailable] = useState<MessagingCatalogPlatform[]>([])
@@ -298,10 +302,7 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
   const [keptCatalog, setKeptCatalog] = useState<MessagingCatalogPlatform | null>(null)
   const gatewayRestarting = useStore($gatewayRestarting)
 
-  const [pairing, setPairing] = useState<{ approved: PairingUser[]; pending: PairingUser[] }>({
-    approved: [],
-    pending: []
-  })
+  const [pairing, setPairing] = useState<PairingLists>({ approved: [], pending: [] })
 
   const [approving, setApproving] = useState<null | string>(null)
   const [pendingRevoke, setPendingRevoke] = useState<null | PairingUser>(null)
@@ -838,8 +839,8 @@ export function MessagingView({ embedded = false, setStatusbarItemGroup: _setSta
         onToggle={(platform, enabled) => void handleToggle(platform, enabled)}
         pendingByPlatform={pendingByPlatform}
         platforms={platforms}
-        qzhuliBindBotName={qzhuliBindBotName}
         query={query}
+        qzhuliBindBotName={qzhuliBindBotName}
         restartNotice={restartNotice}
         revokeDialog={revokeDialog}
         saving={saving}
