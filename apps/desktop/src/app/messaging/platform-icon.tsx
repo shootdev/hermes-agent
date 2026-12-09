@@ -3,6 +3,7 @@ import {
   SiBilibili,
   SiDiscord,
   SiGmail,
+  SiGooglechat,
   SiHomeassistant,
   SiMatrix,
   SiMattermost,
@@ -17,7 +18,7 @@ import { forwardRef, memo } from 'react'
 
 import qzhuliLogo from '@/assets/messaging/qzhuli.png'
 import { AvatarChip } from '@/components/ui/avatar-chip'
-import { Globe, Link as LinkIcon, MessageSquareText } from '@/lib/icons'
+import { Globe, Hash, Link as LinkIcon, MessageSquareText } from '@/lib/icons'
 
 // ---------------------------------------------------------------------------
 // Photon brand icon — three diagonal rounded bars (the Photon logo mark).
@@ -46,7 +47,7 @@ function PhotonIcon(props: React.SVGProps<SVGSVGElement>) {
 type IconKind = 'brand' | 'generic'
 
 interface PlatformIconSpec {
-  Icon?: ComponentType<SVGProps<SVGSVGElement>>
+  Icon?: ComponentType<SVGProps<SVGSVGElement> & { title?: string }>
   color: string
   kind: IconKind
   monogram?: string
@@ -61,20 +62,32 @@ const PLATFORM_ICONS: Record<string, PlatformIconSpec> = {
   discord: { Icon: SiDiscord, color: '#5865F2', kind: 'brand' },
   // Slack removed from Simple Icons by Salesforce request — letter monogram.
   slack: { color: '#4A154B', kind: 'brand', monogram: 'S' },
+  teams: { color: '#6264A7', kind: 'brand', monogram: 'T' },
   mattermost: { Icon: SiMattermost, color: '#0058CC', kind: 'brand' },
   matrix: { Icon: SiMatrix, color: '#000000', kind: 'brand' },
   signal: { Icon: SiSignal, color: '#3A76F0', kind: 'brand' },
   whatsapp: { Icon: SiWhatsapp, color: '#25D366', kind: 'brand' },
+  whatsapp_cloud: { Icon: SiWhatsapp, color: '#25D366', kind: 'brand' },
   bluebubbles: { Icon: SiApple, color: '#0BD318', kind: 'brand' },
   photon: { Icon: PhotonIcon, color: '#6366F1', kind: 'brand' },
   homeassistant: { Icon: SiHomeassistant, color: '#18BCF2', kind: 'brand' },
   email: { Icon: SiGmail, color: '#EA4335', kind: 'brand' },
   sms: { Icon: MessageSquareText, color: '#F43F5E', kind: 'generic' },
+  irc: { Icon: Hash, color: '#64748B', kind: 'generic' },
+  line: { color: '#06C755', kind: 'brand', monogram: 'L' },
+  simplex: { color: '#0EA5E9', kind: 'brand', monogram: 'S' },
+  buzz: { color: '#F59E0B', kind: 'brand', monogram: 'B' },
+  ntfy: { Icon: MessageSquareText, color: '#317F6F', kind: 'generic' },
   webhook: { Icon: LinkIcon, color: '#71717A', kind: 'generic' },
   api_server: { Icon: Globe, color: '#64748B', kind: 'generic' },
+  googlechat: { Icon: SiGooglechat, color: '#00AC47', kind: 'brand' },
+  google_chat: { Icon: SiGooglechat, color: '#00AC47', kind: 'brand' },
   weixin: { Icon: SiWechat, color: '#07C160', kind: 'brand' },
+  wecom: { color: '#07C160', kind: 'brand', monogram: 'W' },
   qqbot: { Icon: SiQq, color: '#EB1923', kind: 'brand' },
   yuanbao: { Icon: SiBilibili, color: '#FB7299', kind: 'brand' },
+  dingtalk: { color: '#0089FF', kind: 'brand', monogram: 'D' },
+  feishu: { color: '#3370FF', kind: 'brand', monogram: 'F' },
   // hermes-dev: qzhuli (Q助理) 官方 logo（透明圆角方片，整片铺满芯片）。
   qzhuli: { raster: qzhuliLogo, color: '#0FA47F', kind: 'brand' }
 }
@@ -114,6 +127,35 @@ export const PlatformAvatar = memo(
           />
         ) : undefined}
       </AvatarChip>
+    )
+  })
+)
+
+/** Monochrome inline platform glyph for dense sidebar rows (HADESK-611).
+ *  Renders the platform's brand SVG or compact monogram badge in currentColor,
+ *  falling back to a generic messaging icon for unknown/future platforms. */
+export const PlatformSourceGlyph = memo(
+  forwardRef<HTMLSpanElement, PlatformAvatarProps>(function PlatformSourceGlyph(
+    { className, platformId, platformName: _platformName, ...rest },
+    ref
+  ) {
+    const spec = PLATFORM_ICONS[platformId]
+    const Icon = spec?.Icon
+
+    return (
+      <span className={className} ref={ref} {...rest}>
+        {Icon ? (
+          <Icon aria-hidden="true" className="portal-session-source-svg" title="" />
+        ) : spec?.monogram ? (
+          <span aria-hidden="true" className="portal-session-source-monogram">
+            {spec.monogram}
+          </span>
+        ) : spec?.raster ? (
+          <img alt="" className="portal-session-source-svg" draggable={false} src={spec.raster} />
+        ) : (
+          <MessageSquareText aria-hidden="true" className="portal-session-source-svg" />
+        )}
+      </span>
     )
   })
 )
