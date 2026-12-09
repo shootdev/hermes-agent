@@ -2737,6 +2737,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     failedDelete: string
     failedCopy: string
     failedLoadSoul: string
+    unfinishedDelete: string
     failedSaveSoul: string
     failedCreate: string
     failedRename: string
