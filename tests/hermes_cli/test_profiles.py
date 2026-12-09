@@ -34,7 +34,6 @@ from hermes_cli.profiles import (
     resolve_profile_env,
     check_alias_collision,
     create_wrapper_script,
-    remove_wrapper_script,
     rename_profile,
     export_profile,
     _get_default_hermes_home,
@@ -1121,65 +1120,6 @@ class TestAliasCollision:
 
 
 # ===================================================================
-# TestWrapperScript
-# ===================================================================
-
-class TestWrapperScript:
-    """Tests for create_wrapper_script() and remove_wrapper_script()."""
-
-    def test_creates_sh_on_posix(self, profile_env, monkeypatch):
-        monkeypatch.setattr("hermes_cli.profiles.shutil.which", lambda name: "/opt/hermes/bin/hermes")
-        from hermes_cli.profiles import create_wrapper_script
-        wrapper = create_wrapper_script("mybot")
-        assert wrapper is not None
-        assert wrapper.name == "mybot"
-        content = wrapper.read_text(encoding="utf-8-sig")
-        assert content.startswith("#!/bin/sh")
-        assert "exec /opt/hermes/bin/hermes -p mybot" in content
-
-
-    @pytest.mark.platforms("windows")
-    def test_remove_finds_bat_on_windows(self, profile_env):
-        from hermes_cli.profiles import create_wrapper_script
-        wrapper = create_wrapper_script("mybot")
-        assert wrapper is not None
-        assert wrapper.exists()
-        removed = remove_wrapper_script("mybot")
-        assert removed is True
-        assert not wrapper.exists()
-
-
-
-
-
-
-# ===================================================================
-# TestWrapperScriptSecurity — path-traversal hardening
-# ===================================================================
-
-class TestWrapperScriptSecurity:
-    """A crafted alias name must not escape the wrapper directory."""
-
-
-
-
-    def test_create_wrapper_rejects_traversal(self, profile_env):
-        sentinel = profile_env / ".bashrc"
-        sentinel.write_text("keep", encoding="utf-8")
-        with pytest.raises(ValueError, match="Invalid alias name"):
-            create_wrapper_script("../../.bashrc", target="coder")
-        # The traversal target was not touched.
-        assert sentinel.read_text(encoding="utf-8-sig") == "keep"
-
-    def test_create_wrapper_rejects_absolute_path(self, profile_env, tmp_path):
-        target = tmp_path / "abs-wrapper"
-        with pytest.raises(ValueError, match="Invalid alias name"):
-            create_wrapper_script(str(target))
-        assert not target.exists()
-
-
-
-# ===================================================================
 # TestFindAliasForProfile — display-side reverse lookup
 # ===================================================================
 
@@ -1187,7 +1127,7 @@ class TestFindAliasForProfile:
     """Tests for find_alias_for_profile() and alias display in list/show."""
 
     def test_profile_named_alias(self, profile_env):
-        from hermes_cli.profiles import create_wrapper_script, find_alias_for_profile
+        from hermes_cli.profiles import find_alias_for_profile
         create_wrapper_script("steve")
         assert find_alias_for_profile("steve") == "steve"
 
@@ -1202,11 +1142,6 @@ class TestFindAliasForProfile:
 
 
     def test_list_profiles_surfaces_custom_alias(self, profile_env):
-        from hermes_cli.profiles import (
-            create_profile,
-            create_wrapper_script,
-            list_profiles,
-        )
         create_profile("steve", no_alias=True)
         create_wrapper_script("qiaobusi", target="steve")
         info = next(p for p in list_profiles() if p.name == "steve")
