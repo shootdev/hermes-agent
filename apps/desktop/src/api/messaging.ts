@@ -5,8 +5,6 @@ import type {
   MessagingPlatformUpdate,
   PairingResponse,
   PairingUser,
-  QzhuliBindStartResponse,
-  QzhuliBindStatusResponse,
   RelayLinkCode,
   RelayLinkCodeState,
   RelayLinksResponse,
@@ -14,6 +12,7 @@ import type {
   TelegramOnboardingStartResponse,
   TelegramOnboardingStatusResponse
 } from '@/types/hermes'
+import type { QzhuliBindStartResponse, QzhuliBindStatusResponse } from '@/types/qzhuli'
 import type {
   WebhookCreatePayload,
   WebhookCreateResponse,

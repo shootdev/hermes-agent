@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { ErrorBanner } from '@/components/ui/error-state'
 import { useI18n } from '@/i18n'
 import { Check, QrCode } from '@/lib/icons'
-import type { MessagingPlatformInfo, QzhuliBindStartResponse, QzhuliBindStatusResponse } from '@/types/hermes'
+import type { MessagingPlatformInfo } from '@/types/hermes'
+import type { QzhuliBindStartResponse, QzhuliBindStatusResponse } from '@/types/qzhuli'
 
 // hermes-dev: Qzhuli 扫码绑定面板（插件平台 qzhuli，desktop 设置界面入口）。
 // 绑定轮询由 backend 代理（renderer 不直连 Q助理，避免 CORS）；绑定成功后凭据
