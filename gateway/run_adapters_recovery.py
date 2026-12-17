@@ -34,12 +34,40 @@ _ONE_PER_WAVE_PLATFORMS = frozenset({Platform.WHATSAPP})
 _MAX_PLUGIN_LOAD_REARMS = 3  # per queued platform: transient load failures heal, a broken plugin stops re-importing
 
 
-def _adapter_unavailable_message(platform: Platform, *, retrying: bool = True) -> str:
+def _platform_plugin_registered(platform: Platform) -> bool:
+    """True when a plugin registered *platform* in this profile's scope. Cheap membership probe that
+    never imports the plugin; a builtin platform is not plugin-registered."""
+    try:
+        from gateway.platform_registry import platform_registry
+        return platform_registry.is_registered(str(platform.value))
+    except Exception:  # health: allow BLE001 -- a status-message probe must never mask the write it feeds
+        return False
+
+
+def _adapter_unavailable_message(platform: Platform, *, retrying: bool = True,
+                                 plugin_registered: Optional[bool] = None) -> str:
     """Actionable ``adapter_unavailable`` status text, shared by startup and the reconnect watchers so
-    ``hermes status`` keeps the plugin/deps/credentials hint after the first retry."""
-    message = (
-        f"No adapter available for enabled {platform.value}; check the plugin, dependencies, and credentials."
-    )
+    ``hermes status`` keeps an accurate hint after the first retry.
+
+    ``plugin_registered`` splits the two causes a missing adapter hides behind one message: a platform
+    whose plugin never registered can heal on its own (a load that failed or overran its deadline),
+    while a REGISTERED plugin that still returns no adapter refused this profile's config — its
+    credentials are unset or a setting it cannot build from. Telling that second case to "check the
+    plugin, dependencies, and credentials" reads as "the plugin is broken" and sends users back to a
+    QR/bind flow the server then rejects as a duplicate name, so it names the settings instead."""
+    if plugin_registered is None:
+        plugin_registered = _platform_plugin_registered(platform)
+    if plugin_registered:
+        message = (
+            f"Platform {platform.value} is enabled, but no adapter could be built from this profile's "
+            "config: its credentials or settings are incomplete (or a dependency is missing). Complete "
+            "the platform's setup, then restart the gateway — or disable the platform."
+        )
+    else:
+        message = (
+            f"No adapter available for enabled {platform.value}; check the plugin, dependencies, "
+            "and credentials."
+        )
     return f"{message} Retrying in the background." if retrying else message
 
 
@@ -200,12 +228,20 @@ class GatewaySecondaryReconnectMixin:
 
     def _mark_adapter_unavailable(
         self, status_key: str, platform: Platform, *, retrying: bool, needs_attention: Optional[bool] = None,
+        plugin_registered: Optional[bool] = None,
     ) -> None:
         """Stamp ``adapter_unavailable`` runtime status (``retrying`` or ``fatal``) with the actionable hint, for
-        an enabled platform whose ``_create_adapter`` returned None. Shared by both lanes' startup and retries."""
+        an enabled platform whose ``_create_adapter`` returned None. Shared by both lanes' startup and retries.
+
+        Callers that already classified the cause pass ``plugin_registered`` (they run some of these writes
+        outside the profile's runtime scope, where a registry probe would answer for the wrong profile);
+        ``None`` lets the message helper probe. ``False`` = the plugin never registered (healable),
+        ``True`` = it registered but refused this config (credentials/settings)."""
         self._update_platform_runtime_status(
             status_key, platform_state="retrying" if retrying else "fatal", error_code="adapter_unavailable",
-            error_message=_adapter_unavailable_message(platform, retrying=retrying), needs_attention=needs_attention,
+            error_message=_adapter_unavailable_message(
+                platform, retrying=retrying, plugin_registered=plugin_registered),
+            needs_attention=needs_attention,
         )
 
     def _stand_down_unbuilt_secondary(self, profile_name: str, platform: Platform, reason: str) -> None:
@@ -495,7 +531,10 @@ class GatewaySecondaryReconnectMixin:
                 "[MULTIPLEX] Profile '%s': skipping platform '%s' - adapter creation returned None",
                 profile_name, pv,
             )
-        self._mark_adapter_unavailable(f"{profile_name}:{pv}", platform, retrying=heals, needs_attention=True)
+        self._mark_adapter_unavailable(
+            f"{profile_name}:{pv}", platform, retrying=heals, needs_attention=True,
+            plugin_registered=not heals,
+        )
         if heals:
             self._schedule_secondary_profile_startup_reconnect(profile_name, platform, None)
 

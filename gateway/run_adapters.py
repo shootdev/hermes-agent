@@ -866,7 +866,8 @@ class GatewayAdapterLifecycleMixin(GatewaySecondaryReconnectMixin):
                 # Unregistered plugin: keep it queued and re-arm a failed load (capped) for the next tick.
                 await self._rearm_failed_plugin_load(platform, info)
                 backoff = self._bump_reconnect_backoff(
-                    platform, info, attempt, "adapter_unavailable", _adapter_unavailable_message(platform),
+                    platform, info, attempt, "adapter_unavailable",
+                    _adapter_unavailable_message(platform, plugin_registered=False),
                 )
                 logger.info("Reconnect %s: no adapter yet, next retry in %ds", platform.value, backoff)
                 return

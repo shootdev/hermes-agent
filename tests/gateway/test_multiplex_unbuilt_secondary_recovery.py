@@ -331,7 +331,12 @@ class TestSecondaryAdapterUnavailableRecovery:
 
         assert writes == [("reviewer:irc", {
             "platform_state": "retrying" if heals else "fatal", "error_code": "adapter_unavailable",
-            "error_message": _adapter_unavailable_message(Platform("irc"), retrying=heals), "needs_attention": True,
+            # ``heals`` is only True for a plugin that never registered, so the hint names that cause and
+            # the config/credentials one respectively — the secondary lane passes the cause it classified
+            # instead of probing the registry again outside the profile's scope.
+            "error_message": _adapter_unavailable_message(
+                Platform("irc"), retrying=heals, plugin_registered=not heals),
+            "needs_attention": True,
         })]
 
     @pytest.mark.asyncio
