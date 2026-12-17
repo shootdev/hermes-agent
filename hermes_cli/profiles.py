@@ -1432,13 +1432,20 @@ def create_profile(
 
 
 def _seed_qzhuli_channel(profile_dir: Path) -> None:
-    """hermes-dev: give a fresh profile the qzhuli (Q助理) channel out of the box.
+    """hermes-dev: give a fresh profile the qzhuli (Q助理) channel plugin out of the box.
 
     Copies the platform plugin from the process home's ``plugins/qzhuli`` (or the default
-    profile's copy when the process home is a named profile) and enables
-    ``platforms.qzhuli`` in the profile's ``config.yaml``. Never copies credentials or
+    profile's copy when the process home is a named profile). Never copies credentials or
     bindings — those always come from the profile's own QR-pairing flow. Best-effort:
     profile creation must not fail when the plugin or config write is unavailable.
+
+    Deliberately does NOT write ``platforms.qzhuli.enabled: true``: a fresh profile has no
+    QZHULI_* credentials, so an enabled platform can only fail adapter creation at gateway
+    start (``Platform 'Qzhuli' config validation failed`` → ``adapter_unavailable``), which
+    reads to users as "the plugin is broken" and sends them to re-scan a bind key the server
+    then rejects as a duplicate name. The plugin's ``env_enablement_fn`` + ``is_connected``
+    gate (``gateway/config_env.py::_enable_plugin_platform``) enables the platform by itself
+    the moment a QR bind writes the credentials, so nothing else has to pre-enable it.
     """
     try:
         source = _qzhuli_plugin_source()
@@ -1451,7 +1458,6 @@ def _seed_qzhuli_channel(profile_dir: Path) -> None:
                 source, target,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
             )
-        _enable_qzhuli_platform(profile_dir / "config.yaml")
     except Exception:
         logger.debug("profile %s: qzhuli channel seed skipped", profile_dir.name, exc_info=True)
 
@@ -1499,16 +1505,6 @@ def _qzhuli_plugin_source() -> Optional[Path]:
         if cand.is_dir():
             return cand
     return None
-
-
-def _enable_qzhuli_platform(config_path: Path) -> None:
-    """Enable ``platforms.qzhuli.enabled: true`` in *config_path* (merge, never clobber).
-
-    A fresh profile without a ``config.yaml`` yet gets a minimal one carrying just the
-    qzhuli enablement — the profile's own model/config seeding will extend it later.
-    """
-    from hermes_cli import config_backend
-    config_backend.write_config_key(config_path, "platforms.qzhuli.enabled", True)
 
 
 def _notify_multiplexer(canon: str) -> None:
