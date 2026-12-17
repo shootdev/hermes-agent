@@ -11856,7 +11856,7 @@ snapshots:
 
   node-abi@3.104.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   node-abi@4.37.0:
     dependencies:
