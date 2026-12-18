@@ -1919,10 +1919,9 @@ class GatewayAdapterLifecycleMixin(GatewaySecondaryReconnectMixin):
         has for this build (a deferred boot install's), used instead of running ``ensure_deps`` again."""
         from gateway.platform_registry import platform_registry
         # None (no registered entry) leaves create_adapter / the built-in path to decide as before.
-        if deps_verdicts is not None and platform in deps_verdicts:
-            deps_ok = deps_verdicts[platform]
-        else:
-            deps_ok = await self._run_in_executor_with_context(platform_registry.ensure_deps, platform.value)
+        known = deps_verdicts is not None and platform in deps_verdicts
+        deps_ok = deps_verdicts[platform] if known else await self._run_in_executor_with_context(
+            platform_registry.ensure_deps, platform.value)
         with platform_registry.deps_resolved_off_loop(deps_ok):
             return self._create_adapter(platform, config)
 
