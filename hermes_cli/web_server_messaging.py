@@ -60,7 +60,7 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
 _PLATFORM_ORDER: tuple[str, ...] = (
     # hermes-dev: qzhuli (Q助理) 是默认消息通道，排第一位。
     "qzhuli", "telegram", "discord", "slack", "mattermost", "matrix", "whatsapp", "signal", "bluebubbles",
-    "email", "sms", "google_chat",
+    "email", "google_chat",
     "api_server", "webhook",
 )
 
