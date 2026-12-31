@@ -1,4 +1,3 @@
-# health: allow FILE_LINES -- the 1180->1210 growth arrived with this upstream merge, not from local work: the file is byte-identical to upstream/main. The fork's ratchet base is the pre-merge main, so upstream's own growth counts here; this line goes away in the follow-up commit once origin/main carries the merge.
 """Prepared compaction (``compression.prepare_ahead``, default on).
 
 When the provider-reported prompt size comes within ``PREPARE_BAND_RATIO`` of the compaction trigger, the turn loop

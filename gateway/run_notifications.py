@@ -1,4 +1,3 @@
-# health: allow FILE_LINES -- the 1998->2002 growth arrived with this upstream merge, not from local work: the file is byte-identical to upstream/main. The fork's ratchet base is the pre-merge main, so upstream's own growth counts here; this line goes away in the follow-up commit once origin/main carries the merge.
 """Process/completion/update notifications, media delivery and async-delegation delivery for GatewayRunner.
 
 Split out of ``gateway/run.py``; bound onto ``GatewayRunner`` via the MRO.

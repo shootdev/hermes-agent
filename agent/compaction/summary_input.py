@@ -1,4 +1,3 @@
-# health: allow FILE_LINES -- the 434->513 growth arrived with this upstream merge, not from local work: the file is byte-identical to upstream/main. The fork's ratchet base is the pre-merge main, so upstream's own growth counts here; this line goes away in the follow-up commit once origin/main carries the merge.
 """Summarizer input for context compression: pre-LLM skips, bounded sampling and typed messages.
 
 Three steps prepare what the summary model sees, in call order:
