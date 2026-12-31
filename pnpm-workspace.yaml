@@ -87,3 +87,7 @@ allowBuilds:
   # 本地 qzhuli 定制带来的两个依赖：better-sqlite3 需编译，qzhuli CLI 明确不跑脚本
   better-sqlite3@12.11.1: true
   '@qzhuli/qzhuli-cli': false
+
+# Remove when a stable noVNC includes novnc/noVNC#2053 (7834e667335fe33cc8f95f5694764514437aa69f).
+patchedDependencies:
+  '@novnc/novnc@1.7.0': apps/desktop/scripts/novnc-1.7.0.patch
